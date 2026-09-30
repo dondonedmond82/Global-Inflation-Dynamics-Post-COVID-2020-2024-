@@ -3,14 +3,17 @@ import numpy as np
 import pandas as pd
 import panel as pn
 import plotly.express as px
+import plotly.graph_objects as go
 import plotly.io as pio
 
-# Scikit-Learn for ML baseline
+# Scikit-Learn imports
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 
 # PyTorch Deep Learning
 import torch
@@ -25,38 +28,111 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Image as RLImage
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+# ---------------------------------------------------------
+# 0. MULTI-COLOR PALETTE (WORLD BANK INSPIRED)
+# ---------------------------------------------------------
+WB_NAVY = "#002244"      # World Bank navy (header, titles)
+WB_BLUE = "#009FDA"      # World Bank bright blue (primary accent)
+WB_TEAL = "#00A9A5"
+WB_GREEN = "#3BB273"
+WB_LIME = "#8CC63F"
+WB_GOLD = "#F5A623"
+WB_ORANGE = "#F26B38"
+WB_RED = "#D7263D"
+WB_PURPLE = "#7B4B94"
+WB_PINK = "#E0479E"
+
+# Keep legacy names so the rest of the code/reports read naturally
+COLOR_BLUE = WB_BLUE
+COLOR_RED = WB_RED
+COLOR_GREEN = WB_GREEN
+
+PALETTE = [WB_BLUE, WB_ORANGE, WB_GREEN, WB_PURPLE, WB_GOLD, WB_PINK, WB_TEAL, WB_RED]
+
+REGION_COLORS = {
+    'North America': WB_BLUE,
+    'South America': WB_GREEN,
+    'Europe': WB_PURPLE,
+    'Asia': WB_ORANGE,
+    'Middle East': WB_GOLD,
+    'Africa': WB_RED,
+    'Oceania': WB_TEAL,
+}
+ECON_COLORS = {'Advanced': WB_BLUE, 'Emerging': WB_ORANGE}
+
+DIVERGING_SCALE = [WB_RED, WB_ORANGE, "#FFF6D5", WB_TEAL, WB_BLUE]
+SEQUENTIAL_SCALE = ["#E6F6FC", WB_BLUE, WB_TEAL, WB_GOLD, WB_ORANGE, WB_RED]
+
+# Plotly global look: clean white, World Bank typography and multi-color cycle
+_tpl = pio.templates["plotly_white"]
+_tpl.layout.colorway = PALETTE
+_tpl.layout.font = dict(family="Segoe UI, Helvetica, Arial, sans-serif", color="#26364a", size=12)
+_tpl.layout.title = dict(font=dict(size=15, color=WB_NAVY), x=0.02)
+pio.templates["wb"] = _tpl
+pio.templates.default = "wb"
+
+# ---------------------------------------------------------
+# CSS for the dashboard "chrome"
+# ---------------------------------------------------------
+CUSTOM_CSS = f"""
+body {{ background: #EEF4F9; }}
+.bk-root, .bk-root .bk {{ font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }}
+
+.wb-card {{
+    background: #ffffff;
+    border-radius: 12px;
+    border-top: 5px solid {WB_BLUE};
+    box-shadow: 0 2px 10px rgba(0, 34, 68, 0.12);
+    padding: 6px 10px 10px 10px;
+    margin: 8px;
+}}
+.wb-card.c1 {{ border-top-color: {WB_BLUE}; }}
+.wb-card.c2 {{ border-top-color: {WB_ORANGE}; }}
+.wb-card.c3 {{ border-top-color: {WB_GREEN}; }}
+.wb-card.c4 {{ border-top-color: {WB_PURPLE}; }}
+.wb-card.c5 {{ border-top-color: {WB_GOLD}; }}
+.wb-card.c6 {{ border-top-color: {WB_RED}; }}
+
+.wb-banner {{
+    background: linear-gradient(100deg, {WB_NAVY} 0%, #00508C 45%, {WB_BLUE} 100%);
+    color: #fff; border-radius: 12px; padding: 18px 24px; margin: 8px;
+    box-shadow: 0 3px 12px rgba(0, 34, 68, 0.25);
+}}
+.wb-banner h2 {{ margin: 0 0 4px 0; font-size: 22px; font-weight: 700; color: #fff; }}
+.wb-banner p {{ margin: 0; font-size: 13px; opacity: 0.92; color: #fff; }}
+
+.kpi-row {{ display: flex; flex-wrap: wrap; gap: 14px; margin: 8px; }}
+.kpi {{
+    flex: 1 1 180px; border-radius: 12px; padding: 14px 18px; color: #fff;
+    box-shadow: 0 3px 10px rgba(0, 34, 68, 0.18);
+}}
+.kpi .lbl {{ font-size: 12px; opacity: 0.92; letter-spacing: .3px; }}
+.kpi .val {{ font-size: 28px; font-weight: 700; line-height: 1.2; }}
+.kpi .sub {{ font-size: 12px; opacity: 0.9; }}
+.k1 {{ background: linear-gradient(135deg, {WB_BLUE}, #0072A8); }}
+.k2 {{ background: linear-gradient(135deg, {WB_ORANGE}, #C9481A); }}
+.k3 {{ background: linear-gradient(135deg, {WB_GREEN}, #1F8A54); }}
+.k4 {{ background: linear-gradient(135deg, {WB_PURPLE}, #55306B); }}
+.k5 {{ background: linear-gradient(135deg, {WB_GOLD}, #CC8100); }}
+
+.sidebar-title {{
+    background: {WB_NAVY}; color: #fff; padding: 8px 12px; border-radius: 8px;
+    font-weight: 600; margin-top: 6px;
+}}
+.sec-head {{
+    padding: 8px 14px; border-radius: 8px; color: #fff; font-weight: 600; margin: 10px 8px 0 8px;
+}}
+.sec-blue {{ background: {WB_BLUE}; }}
+.sec-orange {{ background: {WB_ORANGE}; }}
+.sec-green {{ background: {WB_GREEN}; }}
+.sec-purple {{ background: {WB_PURPLE}; }}
+"""
+
 # Initialize Panel extension with Plotly support
-pn.extension('plotly', 'tabulator', sizing_mode="stretch_width")
-
-# ---------------------------------------------------------
-# 0. RED / GREEN PALETTE (MACRO / INFLATION DASHBOARD STYLE)
-#    Green reads as "cooling / benign", red as "overheating /
-#    concerning" -- a common convention on inflation dashboards.
-#    Categorical charts cycle through a dark green, a red, and
-#    a lighter green. The diverging scale (correlation) runs
-#    red <-> white <-> green, so negative correlations read red
-#    and positive ones read green. The sequential "density"
-#    scale (rankings, map intensity) runs white -> light green
-#    -> dark green, since those values are a single-direction
-#    magnitude rather than a +/- comparison.
-# ---------------------------------------------------------
-COLOR_BLUE = "#1B7837"    # dark green (primary / accent, "benign")
-COLOR_RED = "#B2182B"     # red (secondary, "hot / concerning")
-COLOR_GREEN = "#66BD63"   # light green (tertiary)
-
-PALETTE = [COLOR_BLUE, COLOR_RED, COLOR_GREEN]
-DIVERGING_SCALE = [COLOR_RED, "#ffffff", COLOR_BLUE]
-SEQUENTIAL_SCALE = ["#ffffff", COLOR_GREEN, COLOR_BLUE]
+pn.extension('plotly', 'tabulator', sizing_mode="stretch_width", raw_css=[CUSTOM_CSS])
 
 # ---------------------------------------------------------
 # 1. DATA LOADING & PREPROCESSING
-#    The raw CSV carries repeated (country, date) rows where
-#    every macro column is identical except inflation_rate,
-#    which is a noisy re-measurement of the same underlying
-#    value. We collapse those into one clean monthly row per
-#    country (mean inflation_rate) for time series / ML use,
-#    while keeping the raw rows around to show measurement
-#    spread in the distribution chart.
 # ---------------------------------------------------------
 NUMERIC_COLS = [
     'inflation_rate', 'interest_rate', 'oil_price', 'gdp_growth',
@@ -64,7 +140,6 @@ NUMERIC_COLS = [
     'food_price_index', 'supply_chain_index'
 ]
 
-# Geographic grouping (analogous to "Region" in a World Bank style dashboard)
 REGION_MAP = {
     'USA': 'North America', 'CAN': 'North America', 'MEX': 'North America',
     'BRA': 'South America', 'ARG': 'South America',
@@ -76,7 +151,6 @@ REGION_MAP = {
     'AUS': 'Oceania',
 }
 
-# IMF-style advanced vs. emerging economy classification (analogous to "Income Group")
 ECONOMY_CLASS_MAP = {
     'USA': 'Advanced', 'EU': 'Advanced', 'GBR': 'Advanced', 'JPN': 'Advanced',
     'CAN': 'Advanced', 'AUS': 'Advanced', 'KOR': 'Advanced',
@@ -86,8 +160,6 @@ ECONOMY_CLASS_MAP = {
     'ZAF': 'Emerging',
 }
 
-# Country codes usable directly by plotly's ISO-3 choropleth (EU is a bloc, not
-# a single country, so it is excluded from the map but kept everywhere else).
 MAP_ELIGIBLE = [c for c in REGION_MAP if c != 'EU']
 
 
@@ -96,7 +168,6 @@ def load_data():
     raw = pd.read_csv('global_inflation_post_covid.csv')
     raw['country'] = raw['country'].astype(str)
 
-    # Clean monthly panel: one row per (country, date)
     agg = {c: 'mean' if c == 'inflation_rate' else 'first' for c in NUMERIC_COLS}
     df = raw.groupby(['country', 'date'], as_index=False).agg(agg)
     df['period'] = pd.to_datetime(df['date'], format='%Y-%m')
@@ -104,7 +175,6 @@ def load_data():
     df['Region'] = df['country'].map(REGION_MAP)
     df['Economy Classification'] = df['country'].map(ECONOMY_CLASS_MAP)
 
-    # Feature engineering for NLP & text analysis (latest month per country)
     latest = df.sort_values('period').groupby('country').tail(1).set_index('country')
     summary_text = {}
     for country, row in latest.iterrows():
@@ -129,7 +199,7 @@ raw_df, df, df_latest = load_data()
 region_select = pn.widgets.MultiSelect(
     name='Select Regions',
     options=sorted(df['Region'].dropna().unique().tolist()),
-    value=sorted(df['Region'].dropna().unique().tolist())[:3],
+    value=sorted(df['Region'].dropna().unique().tolist()),
     size=7
 )
 
@@ -148,18 +218,23 @@ metric_select = pn.widgets.Select(
 date_range_slider = pn.widgets.DateRangeSlider(
     name='Date Range',
     start=df['period'].min(), end=df['period'].max(),
-    value=(df['period'].min(), df['period'].max())
+    value=(df['period'].min(), df['period'].max()),
+    bar_color=WB_BLUE
 )
 
 top_n_slider = pn.widgets.IntSlider(
     name='Top N Countries (Horizontal Bar)',
-    start=5, end=20, step=1, value=10
+    start=5, end=20, step=1, value=10, bar_color=WB_ORANGE
 )
 
-# Deep Learning Hyperparameters
+poly_degree_slider = pn.widgets.IntSlider(
+    name='Polynomial Degree (Plot 5b)',
+    start=1, end=5, step=1, value=2, bar_color=WB_PURPLE
+)
+
 epochs_slider = pn.widgets.IntSlider(
     name='Deep Learning Epochs',
-    start=50, end=500, step=50, value=200
+    start=50, end=500, step=50, value=200, bar_color=WB_GREEN
 )
 
 lr_select = pn.widgets.Select(
@@ -192,13 +267,48 @@ def filter_latest(regions, economy):
     return filtered
 
 
+def polish(fig, height=None):
+    """Shared figure finishing: transparent background, light grid, tidy legend."""
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=40, r=20, t=55, b=40),
+        legend=dict(bgcolor="rgba(255,255,255,0.6)"),
+    )
+    fig.update_xaxes(gridcolor="#E3EBF3", zerolinecolor="#E3EBF3")
+    fig.update_yaxes(gridcolor="#E3EBF3", zerolinecolor="#E3EBF3")
+    if height:
+        fig.update_layout(height=height)
+    return fig
+
+
 # ---------------------------------------------------------
-# 3. VISUALIZATION GENERATORS (ALL 9 GRAPH TYPES)
-#    Discrete/categorical charts cycle through PALETTE (green
-#    /red/light green). Diverging values (correlation) use
-#    DIVERGING_SCALE; single-direction intensity/density
-#    (rankings, map) uses SEQUENTIAL_SCALE.
+# 3. VISUALIZATION GENERATORS
 # ---------------------------------------------------------
+
+# KPI banner (colorful headline numbers for managers)
+@pn.depends(region_select.param.value, economy_select.param.value, metric_select.param.value,
+            date_range_slider.param.value)
+def get_kpi_cards(regions, economy, metric, date_range):
+    filtered = filter_dataframe(regions, economy, date_range)
+    if filtered.empty:
+        return pn.pane.HTML("<div class='kpi-row'><div class='kpi k1'><div class='lbl'>No data</div>"
+                            "<div class='val'>-</div></div></div>")
+    by_c = filtered.groupby('country')['inflation_rate'].mean()
+    top_c, top_v = by_c.idxmax(), by_c.max()
+    low_c, low_v = by_c.idxmin(), by_c.min()
+    cards = [
+        ('k1', 'Countries in view', f"{filtered['country'].nunique()}", f"{filtered['Region'].nunique()} regions"),
+        ('k2', 'Mean inflation', f"{filtered['inflation_rate'].mean():.2f}%", "selected period"),
+        ('k3', 'Mean interest rate', f"{filtered['interest_rate'].mean():.2f}%", "policy rate"),
+        ('k4', 'Highest inflation', f"{top_c}", f"{top_v:.2f}% average"),
+        ('k5', 'Lowest inflation', f"{low_c}", f"{low_v:.2f}% average"),
+    ]
+    html = "<div class='kpi-row'>" + "".join(
+        f"<div class='kpi {c}'><div class='lbl'>{l}</div><div class='val'>{v}</div><div class='sub'>{s}</div></div>"
+        for c, l, v, s in cards
+    ) + "</div>"
+    return pn.pane.HTML(html)
+
 
 # 1. Pie Chart
 @pn.depends(region_select.param.value, economy_select.param.value)
@@ -208,28 +318,28 @@ def get_pie_chart(regions, economy):
     fig = px.pie(
         counts, values='count', names='Economy Classification',
         title="1. Advanced vs. Emerging Economy Split (Pie Chart)",
-        hole=0.4, color_discrete_sequence=PALETTE
+        hole=0.4, color='Economy Classification', color_discrete_map=ECON_COLORS
     )
-    fig.update_traces(marker=dict(line=dict(color="#ffffff", width=1.5)))
-    fig.update_layout(margin=dict(l=20, r=20, t=40, b=20))
-    return fig
+    fig.update_traces(marker=dict(line=dict(color="#ffffff", width=2)), textinfo='percent+label')
+    return polish(fig, 380)
 
 
-# 2. Histogram (uses the raw, un-collapsed rows to show measurement spread)
+# 2. Histogram
 @pn.depends(region_select.param.value, economy_select.param.value, metric_select.param.value,
             date_range_slider.param.value)
 def get_hist_chart(regions, economy, metric, date_range):
     countries = filter_dataframe(regions, economy, date_range)['country'].unique()
     raw_sub = raw_df[raw_df['country'].isin(countries)].copy()
     raw_sub['period'] = pd.to_datetime(raw_sub['date'], format='%Y-%m')
+    raw_sub['Region'] = raw_sub['country'].map(REGION_MAP)
     start, end = date_range
     raw_sub = raw_sub[(raw_sub['period'] >= pd.Timestamp(start)) & (raw_sub['period'] <= pd.Timestamp(end))]
     fig = px.histogram(
-        raw_sub, x=metric, nbins=30,
+        raw_sub, x=metric, nbins=30, color='Region', color_discrete_map=REGION_COLORS,
         title=f"2. Distribution of {metric} (Histogram, raw readings)",
-        color_discrete_sequence=[COLOR_BLUE], template="plotly_white"
     )
-    return fig
+    fig.update_layout(barmode='stack')
+    return polish(fig, 380)
 
 
 # 3. Bar Chart
@@ -239,14 +349,15 @@ def get_bar_chart(regions, economy, metric, date_range):
     filtered = filter_dataframe(regions, economy, date_range)
     avg_df = filtered.groupby('Region')[metric].mean().reset_index()
     fig = px.bar(
-        avg_df, x='Region', y=metric,
+        avg_df, x='Region', y=metric, text_auto='.2f',
         title=f"3. Mean {metric} by Region (Bar Chart)",
-        color='Region', color_discrete_sequence=PALETTE, template="plotly_white"
+        color='Region', color_discrete_map=REGION_COLORS
     )
-    return fig
+    fig.update_traces(marker_line_width=0)
+    return polish(fig, 380)
 
 
-# 4. Barh Chart (ranked -> sequential density scale)
+# 4. Barh Chart
 @pn.depends(region_select.param.value, economy_select.param.value, top_n_slider.param.value,
             metric_select.param.value, date_range_slider.param.value)
 def get_barh_chart(regions, economy, top_n, metric, date_range):
@@ -259,7 +370,7 @@ def get_barh_chart(regions, economy, top_n, metric, date_range):
         color=metric, color_continuous_scale=SEQUENTIAL_SCALE
     )
     fig.update_layout(yaxis={'categoryorder': 'total ascending'})
-    return fig
+    return polish(fig, 380)
 
 
 # 5. Scatter Plot
@@ -273,28 +384,69 @@ def get_scatter_plot(regions, economy, date_range):
     )
     fig = px.scatter(
         agg, x='interest_rate', y='inflation_rate',
-        size='money_supply_m2', color='Region', color_discrete_sequence=PALETTE,
+        size='money_supply_m2', color='Region', color_discrete_map=REGION_COLORS,
         hover_name='country',
         title="5. Interest Rate vs. Inflation Rate (Scatter Plot)",
-        template="plotly_white"
     )
-    return fig
+    fig.update_traces(marker=dict(line=dict(width=1, color="#ffffff"), opacity=0.85))
+    return polish(fig, 380)
 
 
-# 6. Heatmap (correlation is +/- -> diverging scale)
+# 5b. Polynomial Regression Fit
+@pn.depends(region_select.param.value, economy_select.param.value, date_range_slider.param.value,
+            poly_degree_slider.param.value)
+def get_poly_regression_plot(regions, economy, date_range, degree):
+    filtered = filter_dataframe(regions, economy, date_range)
+    agg = filtered.groupby(['country', 'Region'], as_index=False).agg(
+        inflation_rate=('inflation_rate', 'mean'),
+        interest_rate=('interest_rate', 'mean'),
+        money_supply_m2=('money_supply_m2', 'mean'),
+    ).dropna(subset=['interest_rate', 'inflation_rate'])
+
+    fig = px.scatter(
+        agg, x='interest_rate', y='inflation_rate',
+        size='money_supply_m2', color='Region', color_discrete_map=REGION_COLORS,
+        hover_name='country',
+        title=f"6. Interest Rate vs. Inflation Rate (Polynomial Fit - Degree {degree})",
+    )
+    fig.update_traces(marker=dict(line=dict(width=1, color="#ffffff"), opacity=0.85))
+
+    if len(agg) >= degree + 1:
+        X = agg[['interest_rate']].values
+        y = agg['inflation_rate'].values
+
+        model = make_pipeline(PolynomialFeatures(degree), LinearRegression())
+        model.fit(X, y)
+
+        x_range = np.linspace(X.min() - 0.2, X.max() + 0.2, 100).reshape(-1, 1)
+        y_pred = model.predict(x_range)
+        r2 = r2_score(y, model.predict(X))
+
+        fig.add_trace(
+            go.Scatter(
+                x=x_range.flatten(), y=y_pred,
+                mode='lines', name=f'Poly Fit (Degree {degree}, R²={r2:.2f})',
+                line=dict(color=WB_NAVY, width=3, dash='dash')
+            )
+        )
+
+    return polish(fig, 380)
+
+
+# 6. Heatmap
 @pn.depends(region_select.param.value, economy_select.param.value, date_range_slider.param.value)
 def get_heatmap(regions, economy, date_range):
     filtered = filter_dataframe(regions, economy, date_range)
     corr = filtered[NUMERIC_COLS].corr()
     fig = px.imshow(
         corr, text_auto=".2f",
-        title="6. Macro Indicator Correlation Matrix (Heatmap)",
+        title="7. Macro Indicator Correlation Matrix (Heatmap)",
         color_continuous_scale=DIVERGING_SCALE, zmin=-1, zmax=1
     )
-    return fig
+    return polish(fig, 420)
 
 
-# 7. Map (Choropleth, single-direction intensity/density -> sequential scale)
+# 7. Map
 @pn.depends(region_select.param.value, economy_select.param.value, metric_select.param.value,
             date_range_slider.param.value)
 def get_geo_map(regions, economy, metric, date_range):
@@ -305,23 +457,29 @@ def get_geo_map(regions, economy, metric, date_range):
         agg, locations="country",
         color=metric, hover_name="country",
         color_continuous_scale=SEQUENTIAL_SCALE,
-        title=f"7. Global Distribution of Mean {metric} (Map, EU aggregate excluded)"
+        title=f"8. Global Distribution of Mean {metric} (Map, EU aggregate excluded)"
     )
-    fig.update_geos(showframe=False, showcoastlines=True, projection_type='natural earth')
-    return fig
+    fig.update_geos(
+        showframe=False, showcoastlines=True, coastlinecolor="#9FB6CC",
+        projection_type='natural earth',
+        showland=True, landcolor="#E9EEF3", showocean=True, oceancolor="#D6ECF8",
+        showcountries=True, countrycolor="#ffffff"
+    )
+    return polish(fig, 420)
 
 
-# 8. Line Chart (Time Series)
+# 8. Line Chart (one colored line per region)
 @pn.depends(region_select.param.value, metric_select.param.value, date_range_slider.param.value)
 def get_line_chart(regions, metric, date_range):
     ts_filtered = filter_dataframe(regions, 'All', date_range)
-    avg_ts = ts_filtered.groupby('period')[metric].mean().reset_index()
+    avg_ts = ts_filtered.groupby(['period', 'Region'])[metric].mean().reset_index()
     fig = px.line(
-        avg_ts, x='period', y=metric,
-        title=f"8. Historical Trend of {metric} (Line Chart)",
-        markers=True, color_discrete_sequence=[COLOR_BLUE], template="plotly_white"
+        avg_ts, x='period', y=metric, color='Region', color_discrete_map=REGION_COLORS,
+        title=f"9. Historical Trend of {metric} by Region (Line Chart)",
+        markers=True
     )
-    return fig
+    fig.update_traces(line=dict(width=2.5))
+    return polish(fig, 380)
 
 
 # 9. Boxplot
@@ -330,10 +488,10 @@ def get_boxplot(regions, economy, date_range):
     filtered = filter_dataframe(regions, economy, date_range)
     fig = px.box(
         filtered, x='Economy Classification', y='inflation_rate',
-        color='Economy Classification', color_discrete_sequence=PALETTE, points="all",
-        title="9. Inflation Rate Dispersion by Economy Classification (Boxplot)"
+        color='Economy Classification', color_discrete_map=ECON_COLORS, points="all",
+        title="10. Inflation Rate Dispersion by Economy Classification (Boxplot)"
     )
-    return fig
+    return polish(fig, 380)
 
 
 # Data Table
@@ -342,10 +500,17 @@ def get_table(regions, economy, date_range):
     filtered = filter_dataframe(regions, economy, date_range)
     stats = filtered[NUMERIC_COLS].describe().T[['count', 'mean', 'std', 'min', '50%', 'max']]
     stats = stats.reset_index().rename(columns={'index': 'Indicator', '50%': 'median'})
-    return pn.widgets.Tabulator(stats, pagination='remote', page_size=10, height=300)
+    return pn.widgets.Tabulator(
+        stats, pagination='remote', page_size=10, height=330,
+        theme='bootstrap5', show_index=False,
+        formatters={c: {'type': 'progress', 'max': float(stats[c].max()) or 1,
+                        'color': [WB_GREEN, WB_GOLD, WB_ORANGE, WB_RED]}
+                    for c in ['mean']},
+    )
+
 
 # ---------------------------------------------------------
-# 4. DEEP LEARNING WORKFLOW (PYTORCH MLP NEURAL NETWORK)
+# 4. DEEP LEARNING WORKFLOW
 # ---------------------------------------------------------
 class DeepRegressor(nn.Module):
     def __init__(self, input_dim):
@@ -376,7 +541,6 @@ def run_dl_pipeline(target_col, epochs, lr):
     X_train_s = scaler_X.fit_transform(X_train)
     X_test_s = scaler_X.transform(X_test)
     y_train_s = scaler_y.fit_transform(y_train)
-    y_test_s = scaler_y.transform(y_test)
 
     X_train_t = torch.tensor(X_train_s, dtype=torch.float32)
     y_train_t = torch.tensor(y_train_s, dtype=torch.float32)
@@ -408,30 +572,51 @@ def run_dl_pipeline(target_col, epochs, lr):
     fig_loss = px.line(
         loss_df, x='Epoch', y='MSE Loss',
         title=f"PyTorch Neural Network Training Loss Curve ({epochs} Epochs, lr={lr})",
-        color_discrete_sequence=[COLOR_BLUE], template="plotly_white"
+        color_discrete_sequence=[WB_PURPLE]
     )
+    fig_loss.update_traces(line=dict(width=3), fill='tozeroy', fillcolor="rgba(123,75,148,0.15)")
+    polish(fig_loss, 380)
 
-    # Baseline Random Forest for comparison
     rf = RandomForestRegressor(n_estimators=200, random_state=42)
     rf.fit(X_train, y_train.ravel())
     rf_preds = rf.predict(X_test)
     rf_r2 = r2_score(y_test, rf_preds)
     rf_rmse = np.sqrt(mean_squared_error(y_test, rf_preds))
 
+    # Model comparison chart (colorful bars)
+    cmp_df = pd.DataFrame({
+        'Model': ['PyTorch NN', 'Random Forest', 'PyTorch NN', 'Random Forest'],
+        'Metric': ['R²', 'R²', 'RMSE', 'RMSE'],
+        'Value': [r2, rf_r2, rmse, rf_rmse],
+    })
+    fig_cmp = px.bar(
+        cmp_df, x='Metric', y='Value', color='Model', barmode='group', text_auto='.3f',
+        color_discrete_map={'PyTorch NN': WB_PURPLE, 'Random Forest': WB_GREEN},
+        title="Model Comparison: Deep Learning vs. Random Forest"
+    )
+    polish(fig_cmp, 380)
+
     dl_card = pn.Column(
-        pn.pane.Markdown(f"### 🧠 PyTorch Deep Learning Model Results for Target: `{target_col}`"),
+        pn.pane.HTML(f"<div class='sec-head sec-purple'>🧠 PyTorch Deep Learning Results · Target: "
+                     f"<b>{target_col}</b></div>"),
         pn.Row(
             pn.indicators.Number(name='Deep Learning R² Score', value=r2, format='{value:.3f}',
-                                  colors=[(1, COLOR_BLUE)]),
+                                 colors=[(0.5, WB_RED), (0.8, WB_GOLD), (1, WB_GREEN)],
+                                 css_classes=['wb-card', 'c3']),
             pn.indicators.Number(name='Deep Learning RMSE', value=rmse, format='{value:.3f}',
-                                  colors=[(1, COLOR_RED)])
+                                 colors=[(1, WB_ORANGE)], css_classes=['wb-card', 'c2']),
+            pn.indicators.Number(name='Random Forest R²', value=rf_r2, format='{value:.3f}',
+                                 colors=[(1, WB_BLUE)], css_classes=['wb-card', 'c1']),
+            pn.indicators.Number(name='Random Forest RMSE', value=rf_rmse, format='{value:.3f}',
+                                 colors=[(1, WB_TEAL)], css_classes=['wb-card', 'c4']),
         ),
-        pn.pane.Plotly(fig_loss),
-        pn.pane.Markdown(
-            f"**Random Forest baseline** (same train/test split): R² = {rf_r2:.3f}, RMSE = {rf_rmse:.3f}"
-        )
+        pn.Row(
+            pn.Column(pn.pane.Plotly(fig_loss), css_classes=['wb-card', 'c4']),
+            pn.Column(pn.pane.Plotly(fig_cmp), css_classes=['wb-card', 'c3']),
+        ),
     )
     return dl_card
+
 
 # ---------------------------------------------------------
 # 5. NLP WORKFLOW
@@ -447,7 +632,7 @@ prompt_input = pn.widgets.TextAreaInput(
     height=80
 )
 
-nlp_run_btn = pn.widgets.Button(name='Run LLM / RAG Pipeline', button_type='primary')
+nlp_run_btn = pn.widgets.Button(name='Run LLM / RAG Pipeline', button_type='success')
 
 
 @pn.depends(nlp_country_select.param.value, nlp_run_btn.param.clicks)
@@ -466,9 +651,9 @@ def run_nlp_llm_workflow(country_name, clicks):
 
     simulated_llm_response = (
         f"**[Simulated LLM Agent Response via Context Augmented Prompting]**\n\n"
-        f"**Target Entity:** {country_name}\n"
+        f"**Target Entity:** {country_name}\n\n"
         f"**Context Vectors / Keywords:** `{top_keywords}`\n\n"
-        f"**Analysis:**\n"
+        f"**Analysis:**\n\n"
         f"{country_name} is located in the **{country_row['Region']}** region with an "
         f"**{country_row['Economy Classification']}** economy classification. Latest reading shows "
         f"inflation at **{country_row['inflation_rate']:.2f}%** against a policy interest rate of "
@@ -476,14 +661,15 @@ def run_nlp_llm_workflow(country_name, clicks):
     )
 
     return pn.Column(
-        pn.pane.Markdown("#### 🔍 1. Retrieved Document Context (Vector DB / RAG)"),
-        pn.pane.Alert(retrieved_context, alert_type='primary'),
-        pn.pane.Markdown("#### 🤖 2. Generated Response (LLM Engine)"),
-        pn.pane.Markdown(simulated_llm_response)
+        pn.pane.HTML("<div class='sec-head sec-blue'>🔍 1. Retrieved Document Context (Vector DB / RAG)</div>"),
+        pn.pane.Alert(retrieved_context, alert_type='info'),
+        pn.pane.HTML("<div class='sec-head sec-green'>🤖 2. Generated Response (LLM Engine)</div>"),
+        pn.pane.Alert(simulated_llm_response, alert_type='success'),
     )
 
+
 # ---------------------------------------------------------
-# 6. PDF GENERATION ENGINE WITH SIDE-BY-SIDE GRAPH + TEXT
+# 6. PDF GENERATION ENGINE
 # ---------------------------------------------------------
 def generate_pdf_report():
     pdf_buffer = io.BytesIO()
@@ -495,7 +681,7 @@ def generate_pdf_report():
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         'DocTitle', parent=styles['Heading1'], fontSize=18, leading=22,
-        textColor=colors.HexColor(COLOR_BLUE), spaceAfter=15
+        textColor=colors.HexColor(WB_NAVY), spaceAfter=15
     )
     body_style = ParagraphStyle(
         'BodyText', parent=styles['Normal'], fontSize=9, leading=13,
@@ -504,6 +690,7 @@ def generate_pdf_report():
 
     regions, economy, date_range = region_select.value, economy_select.value, date_range_slider.value
     metric, top_n = metric_select.value, top_n_slider.value
+    degree = poly_degree_slider.value
 
     story = [
         Paragraph("Global Post-COVID Inflation Report", title_style),
@@ -525,12 +712,14 @@ def generate_pdf_report():
          f"<b>4. Horizontal Bar Chart: Top {top_n} Ranking</b><br/><br/>Countries ranked by mean {metric} over the selected period."),
         (get_scatter_plot(regions, economy, date_range),
          "<b>5. Scatter Plot: Interest vs. Inflation</b><br/><br/>Relationship between policy interest rates and inflation, bubble size = money supply (M2)."),
+        (get_poly_regression_plot(regions, economy, date_range, degree),
+         f"<b>5b. Polynomial Regression Fit</b><br/><br/>Polynomial trend fit (Degree = {degree}) modeling non-linear interest vs. inflation dynamics."),
         (get_heatmap(regions, economy, date_range),
          "<b>6. Heatmap: Indicator Correlations</b><br/><br/>Pairwise correlation coefficients between macroeconomic indicators."),
         (get_geo_map(regions, economy, metric, date_range),
          f"<b>7. Geospatial Map: Global {metric}</b><br/><br/>Choropleth of mean {metric} by country (EU aggregate excluded)."),
         (get_line_chart(regions, metric, date_range),
-         f"<b>8. Line Chart: Historical Trend of {metric}</b><br/><br/>Monthly trend of {metric} averaged across selected regions."),
+         f"<b>8. Line Chart: Historical Trend of {metric}</b><br/><br/>Monthly trend of {metric} by region."),
         (get_boxplot(regions, economy, date_range),
          "<b>9. Boxplot: Inflation Dispersion</b><br/><br/>Median, quartiles and spread of inflation rate by economy classification.")
     ]
@@ -563,60 +752,76 @@ pdf_download_button = pn.widgets.FileDownload(
     callback=generate_pdf_report,
     filename="Global_Inflation_Report.pdf",
     label="📄 Export Report to PDF",
-    button_type="primary",
+    button_type="warning",
     sizing_mode="stretch_width"
 )
 
 # ---------------------------------------------------------
 # 7. PANEL DASHBOARD LAYOUT
 # ---------------------------------------------------------
+def card(obj, color_class='c1'):
+    """Wrap a chart in a colored-top white card."""
+    return pn.Column(pn.pane.Plotly(obj, sizing_mode="stretch_width"), css_classes=['wb-card', color_class])
+
+
 sidebar = pn.Column(
-    "## ⚙️ Controls",
+    pn.pane.HTML("<div class='sidebar-title'>⚙️ Filters</div>"),
     region_select,
     economy_select,
     metric_select,
     date_range_slider,
     top_n_slider,
-    pn.layout.Divider(),
-    "### 📄 Export Options",
-    pdf_download_button,
-    pn.layout.Divider(),
-    "### 🧠 Deep Learning Parameters",
+    pn.pane.HTML("<div class='sidebar-title' style='background:#7B4B94'>📈 Polynomial Regression (Plot 5b)</div>"),
+    poly_degree_slider,
+    pn.pane.HTML("<div class='sidebar-title' style='background:#3BB273'>🧠 Deep Learning Parameters</div>"),
     target_var_select,
     epochs_slider,
     lr_select,
+    pn.pane.HTML("<div class='sidebar-title' style='background:#F26B38'>📄 Export Options</div>"),
+    pdf_download_button,
     width=300
 )
 
+banner = pn.pane.HTML(
+    "<div class='wb-banner'><h2>Global Post-COVID Inflation Monitor</h2>"
+    "<p>Interactive macroeconomic analytics across 20 economies · use the filters on the left to explore "
+    "regions, economy type and time period.</p></div>"
+)
+
 tabs = pn.Tabs(
-    ("📊 Visual Analytics (9 Plot Types)", pn.Column(
-        pn.Row(pn.pane.Plotly(get_pie_chart), pn.pane.Plotly(get_hist_chart)),
-        pn.Row(pn.pane.Plotly(get_bar_chart), pn.pane.Plotly(get_barh_chart)),
-        pn.Row(pn.pane.Plotly(get_scatter_plot), pn.pane.Plotly(get_heatmap)),
-        pn.Row(pn.pane.Plotly(get_geo_map), pn.pane.Plotly(get_line_chart)),
-        pn.Row(pn.pane.Plotly(get_boxplot)),
-        pn.pane.Markdown("### 📋 Descriptive Statistics Data Table"),
-        get_table
+    ("📊 Visual Analytics", pn.Column(
+        banner,
+        get_kpi_cards,
+        pn.pane.HTML("<div class='sec-head sec-blue'>Composition & Distribution</div>"),
+        pn.Row(card(get_pie_chart, 'c1'), card(get_hist_chart, 'c2')),
+        pn.pane.HTML("<div class='sec-head sec-orange'>Regional & Country Comparison</div>"),
+        pn.Row(card(get_bar_chart, 'c3'), card(get_barh_chart, 'c4')),
+        pn.pane.HTML("<div class='sec-head sec-green'>Relationships & Correlations</div>"),
+        pn.Row(card(get_scatter_plot, 'c5'), card(get_poly_regression_plot, 'c6')),
+        pn.Row(card(get_heatmap, 'c1'), card(get_geo_map, 'c2')),
+        pn.pane.HTML("<div class='sec-head sec-purple'>Trends & Dispersion</div>"),
+        pn.Row(card(get_line_chart, 'c3'), card(get_boxplot, 'c4')),
+        pn.pane.HTML("<div class='sec-head sec-blue'>📋 Descriptive Statistics</div>"),
+        pn.Column(get_table, css_classes=['wb-card', 'c1']),
     )),
-    ("🧠 PyTorch Deep Learning Model", pn.Column(
-        run_dl_pipeline
-    )),
+    ("🧠 PyTorch Deep Learning Model", pn.Column(banner, run_dl_pipeline)),
     ("💬 NLP & Modern LLM RAG Workflow", pn.Column(
-        pn.pane.Markdown("### Modern RAG & Text Analytics Pipeline"),
-        nlp_country_select,
-        prompt_input,
-        nlp_run_btn,
-        pn.layout.Divider(),
+        banner,
+        pn.pane.HTML("<div class='sec-head sec-purple'>Modern RAG & Text Analytics Pipeline</div>"),
+        pn.Column(nlp_country_select, prompt_input, nlp_run_btn, css_classes=['wb-card', 'c4']),
         run_nlp_llm_workflow
     ))
 )
 
 template = pn.template.FastListTemplate(
-    title="Global Post-COVID Inflation - Data Science, PyTorch Deep Learning & LLM Portal",
+    title="Global Post-COVID Inflation · Data Science, Deep Learning & LLM Portal",
     sidebar=[sidebar],
     main=[tabs],
-    accent_base_color=COLOR_BLUE,
-    header_background=COLOR_BLUE
+    accent_base_color=WB_BLUE,
+    header_background=WB_NAVY,
+    header_color="#ffffff",
+    sidebar_width=320,
+    main_layout=None,
 )
 
 template.servable()
