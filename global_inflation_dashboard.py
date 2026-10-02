@@ -29,32 +29,35 @@ from reportlab.platypus import Image as RLImage
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 # ---------------------------------------------------------
-# 0. TWO-COLOR PALETTE (WORLD BANK INSPIRED)
+# 0. PALETTE: CENTRAL AFRICAN REPUBLIC FLAG
 # ---------------------------------------------------------
-# The whole app uses ONLY these two brand colors (plus white / neutral greys
-# for backgrounds, grid lines and table rules). Anything that needs more than
-# two categories is separated with marker symbols, dash styles or bar patterns
-# instead of extra hues.
-WB_NAVY = "#002244"      # 1. Navy - header, titles, text, "dark" series
-WB_BLUE = "#009FDA"      # 2. Blue - primary accent
+# The flag's colors: blue, white, green, yellow (horizontal stripes) and a
+# red vertical stripe. Blue, green, yellow and red are the four brand colors;
+# white is the neutral background. Blue doubles as the text color.
+CAR_BLUE = "#003082"
+CAR_GREEN = "#289728"
+CAR_YELLOW = "#FFCE00"
+CAR_RED = "#D21034"
+
+TEXT = CAR_BLUE          # titles / body text
+WHITE = "#FFFFFF"
 
 # Neutrals (not counted as colors)
-WHITE = "#FFFFFF"
 GREY_BG = "#F2F4F6"      # page background, land on map
 GREY_LINE = "#DDE2E7"    # grid lines, table rules
 
-PALETTE = [WB_BLUE, WB_NAVY]
+PALETTE = [CAR_BLUE, CAR_GREEN, CAR_YELLOW, CAR_RED]
 
-# 7 regions, 2 colors -> every region gets a unique color + shape combination
+# 7 regions, 4 colors -> every region gets a unique color + shape combination
 # (marker symbol / line dash / bar pattern) so they stay distinguishable.
 REGION_COLORS = {
-    'North America': WB_BLUE,
-    'South America': WB_NAVY,
-    'Europe': WB_BLUE,
-    'Asia': WB_NAVY,
-    'Middle East': WB_BLUE,
-    'Africa': WB_NAVY,
-    'Oceania': WB_BLUE,
+    'North America': CAR_BLUE,
+    'South America': CAR_GREEN,
+    'Europe': CAR_YELLOW,
+    'Asia': CAR_RED,
+    'Middle East': CAR_BLUE,
+    'Africa': CAR_GREEN,
+    'Oceania': CAR_YELLOW,
 }
 REGION_SYMBOLS = {
     'North America': 'circle', 'South America': 'circle',
@@ -74,19 +77,19 @@ REGION_PATTERNS = {
     'Middle East': 'x', 'Africa': 'x',
     'Oceania': '.',
 }
-ECON_COLORS = {'Advanced': WB_BLUE, 'Emerging': WB_NAVY}
+ECON_COLORS = {'Advanced': CAR_BLUE, 'Emerging': CAR_GREEN}
 
-# Continuous scales only blend the two brand colors + a neutral
-DIVERGING_SCALE = [WB_NAVY, WHITE, WB_BLUE]
-SEQUENTIAL_SCALE = [GREY_BG, WB_BLUE, WB_NAVY]
+# Continuous scales built from the flag colors
+DIVERGING_SCALE = [CAR_RED, WHITE, CAR_BLUE]
+SEQUENTIAL_SCALE = [GREY_BG, CAR_YELLOW, CAR_GREEN, CAR_BLUE]
 
-# Plotly global look: clean white, World Bank typography and multi-color cycle
+# Plotly global look: clean white, clean typography and flag-color cycle
 _tpl = pio.templates["plotly_white"]
 _tpl.layout.colorway = PALETTE
-_tpl.layout.font = dict(family="Segoe UI, Helvetica, Arial, sans-serif", color=WB_NAVY, size=12)
-_tpl.layout.title = dict(font=dict(size=15, color=WB_NAVY), x=0.02)
-pio.templates["wb"] = _tpl
-pio.templates.default = "wb"
+_tpl.layout.font = dict(family="Segoe UI, Helvetica, Arial, sans-serif", color=TEXT, size=12)
+_tpl.layout.title = dict(font=dict(size=15, color=TEXT), x=0.02)
+pio.templates["car"] = _tpl
+pio.templates.default = "car"
 
 # ---------------------------------------------------------
 # CSS for the dashboard "chrome"
@@ -95,52 +98,73 @@ CUSTOM_CSS = f"""
 body {{ background: {GREY_BG}; }}
 .bk-root, .bk-root .bk {{ font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }}
 
-.wb-card {{
+.car-card {{
     background: {WHITE};
     border-radius: 12px;
-    border-top: 5px solid {WB_BLUE};
-    box-shadow: 0 2px 10px rgba(0, 34, 68, 0.12);
+    border-top: 5px solid {CAR_BLUE};
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
     padding: 6px 10px 10px 10px;
     margin: 8px;
 }}
-.wb-card.c1 {{ border-top-color: {WB_BLUE}; }}
-.wb-card.c2 {{ border-top-color: {WB_NAVY}; }}
-.wb-card.c3 {{ border-top-color: {WB_BLUE}; }}
-.wb-card.c4 {{ border-top-color: {WB_NAVY}; }}
-.wb-card.c5 {{ border-top-color: {WB_BLUE}; }}
-.wb-card.c6 {{ border-top-color: {WB_NAVY}; }}
+.car-card.c1 {{ border-top-color: {CAR_BLUE}; }}
+.car-card.c2 {{ border-top-color: {CAR_GREEN}; }}
+.car-card.c3 {{ border-top-color: {CAR_YELLOW}; }}
+.car-card.c4 {{ border-top-color: {CAR_RED}; }}
+.car-card.c5 {{ border-top-color: {CAR_BLUE}; }}
+.car-card.c6 {{ border-top-color: {CAR_GREEN}; }}
 
-.wb-banner {{
-    background: linear-gradient(100deg, {WB_NAVY} 0%, {WB_BLUE} 100%);
+.car-banner {{
+    background: {CAR_BLUE};
     color: #fff; border-radius: 12px; padding: 18px 24px; margin: 8px;
-    box-shadow: 0 3px 12px rgba(0, 34, 68, 0.25);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
 }}
-.wb-banner h2 {{ margin: 0 0 4px 0; font-size: 22px; font-weight: 700; color: #fff; }}
-.wb-banner p {{ margin: 0; font-size: 13px; opacity: 0.92; color: #fff; }}
+.car-banner h2 {{ margin: 0 0 4px 0; font-size: 22px; font-weight: 700; color: #fff; }}
+.car-banner p {{ margin: 0; font-size: 13px; opacity: 0.92; color: #fff; }}
+
+/* Mini flag strip: 4 horizontal stripes + red vertical stripe */
+.flag-strip {{
+    position: relative; height: 20px; width: 120px; margin-top: 12px;
+    border-radius: 3px; overflow: hidden;
+    background: linear-gradient(to bottom,
+        {CAR_BLUE} 0%, {CAR_BLUE} 25%,
+        {WHITE} 25%, {WHITE} 50%,
+        {CAR_GREEN} 50%, {CAR_GREEN} 75%,
+        {CAR_YELLOW} 75%, {CAR_YELLOW} 100%);
+}}
+.flag-strip .red {{
+    position: absolute; top: 0; bottom: 0; left: 42%; width: 16%;
+    background: {CAR_RED};
+}}
 
 .kpi-row {{ display: flex; flex-wrap: wrap; gap: 14px; margin: 8px; }}
 .kpi {{
     flex: 1 1 180px; border-radius: 12px; padding: 14px 18px; color: #fff;
-    box-shadow: 0 3px 10px rgba(0, 34, 68, 0.18);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }}
 .kpi .lbl {{ font-size: 12px; opacity: 0.92; letter-spacing: .3px; }}
 .kpi .val {{ font-size: 28px; font-weight: 700; line-height: 1.2; }}
 .kpi .sub {{ font-size: 12px; opacity: 0.9; }}
-.k1 {{ background: {WB_BLUE}; }}
-.k2 {{ background: {WB_NAVY}; }}
-.k3 {{ background: {WB_BLUE}; }}
-.k4 {{ background: {WB_NAVY}; }}
-.k5 {{ background: {WB_BLUE}; }}
+.k1 {{ background: {CAR_BLUE}; }}
+.k2 {{ background: {CAR_GREEN}; }}
+.k3 {{ background: {CAR_YELLOW}; color: {TEXT}; }}
+.k4 {{ background: {CAR_RED}; }}
+.k5 {{ background: {CAR_BLUE}; }}
 
 .sidebar-title {{
-    background: {WB_NAVY}; color: #fff; padding: 8px 12px; border-radius: 8px;
+    background: {CAR_BLUE}; color: #fff; padding: 8px 12px; border-radius: 8px;
     font-weight: 600; margin-top: 6px;
 }}
+.sidebar-title.green {{ background: {CAR_GREEN}; }}
+.sidebar-title.yellow {{ background: {CAR_YELLOW}; color: {TEXT}; }}
+.sidebar-title.red {{ background: {CAR_RED}; }}
+
 .sec-head {{
     padding: 8px 14px; border-radius: 8px; color: #fff; font-weight: 600; margin: 10px 8px 0 8px;
 }}
-.sec-blue {{ background: {WB_BLUE}; }}
-.sec-navy {{ background: {WB_NAVY}; }}
+.sec-blue {{ background: {CAR_BLUE}; }}
+.sec-green {{ background: {CAR_GREEN}; }}
+.sec-yellow {{ background: {CAR_YELLOW}; color: {TEXT}; }}
+.sec-red {{ background: {CAR_RED}; }}
 """
 
 # Initialize Panel extension with Plotly support
@@ -234,22 +258,22 @@ date_range_slider = pn.widgets.DateRangeSlider(
     name='Date Range',
     start=df['period'].min(), end=df['period'].max(),
     value=(df['period'].min(), df['period'].max()),
-    bar_color=WB_BLUE
+    bar_color=CAR_BLUE
 )
 
 top_n_slider = pn.widgets.IntSlider(
     name='Top N Countries (Horizontal Bar)',
-    start=5, end=20, step=1, value=10, bar_color=WB_NAVY
+    start=5, end=20, step=1, value=10, bar_color=CAR_GREEN
 )
 
 poly_degree_slider = pn.widgets.IntSlider(
     name='Polynomial Degree (Plot 5b)',
-    start=1, end=5, step=1, value=2, bar_color=WB_NAVY
+    start=1, end=5, step=1, value=2, bar_color=CAR_YELLOW
 )
 
 epochs_slider = pn.widgets.IntSlider(
     name='Deep Learning Epochs',
-    start=50, end=500, step=50, value=200, bar_color=WB_NAVY
+    start=50, end=500, step=50, value=200, bar_color=CAR_RED
 )
 
 lr_select = pn.widgets.Select(
@@ -442,7 +466,7 @@ def get_poly_regression_plot(regions, economy, date_range, degree):
             go.Scatter(
                 x=x_range.flatten(), y=y_pred,
                 mode='lines', name=f'Poly Fit (Degree {degree}, R²={r2:.2f})',
-                line=dict(color=WB_NAVY, width=3, dash='dash')
+                line=dict(color=CAR_RED, width=3, dash='dash')
             )
         )
 
@@ -521,7 +545,7 @@ def get_table(regions, economy, date_range):
         stats, pagination='remote', page_size=10, height=330,
         theme='bootstrap5', show_index=False,
         formatters={c: {'type': 'progress', 'max': float(stats[c].max()) or 1,
-                        'color': [WB_BLUE]}
+                        'color': [CAR_GREEN]}
                     for c in ['mean']},
     )
 
@@ -589,9 +613,9 @@ def run_dl_pipeline(target_col, epochs, lr):
     fig_loss = px.line(
         loss_df, x='Epoch', y='MSE Loss',
         title=f"PyTorch Neural Network Training Loss Curve ({epochs} Epochs, lr={lr})",
-        color_discrete_sequence=[WB_NAVY]
+        color_discrete_sequence=[CAR_RED]
     )
-    fig_loss.update_traces(line=dict(width=3), fill='tozeroy', fillcolor="rgba(0,34,68,0.15)")
+    fig_loss.update_traces(line=dict(width=3), fill='tozeroy', fillcolor="rgba(210,16,52,0.15)")
     polish(fig_loss, 380)
 
     rf = RandomForestRegressor(n_estimators=200, random_state=42)
@@ -600,7 +624,7 @@ def run_dl_pipeline(target_col, epochs, lr):
     rf_r2 = r2_score(y_test, rf_preds)
     rf_rmse = np.sqrt(mean_squared_error(y_test, rf_preds))
 
-    # Model comparison chart (colorful bars)
+    # Model comparison chart
     cmp_df = pd.DataFrame({
         'Model': ['PyTorch NN', 'Random Forest', 'PyTorch NN', 'Random Forest'],
         'Metric': ['R²', 'R²', 'RMSE', 'RMSE'],
@@ -608,28 +632,28 @@ def run_dl_pipeline(target_col, epochs, lr):
     })
     fig_cmp = px.bar(
         cmp_df, x='Metric', y='Value', color='Model', barmode='group', text_auto='.3f',
-        color_discrete_map={'PyTorch NN': WB_NAVY, 'Random Forest': WB_BLUE},
+        color_discrete_map={'PyTorch NN': CAR_BLUE, 'Random Forest': CAR_GREEN},
         title="Model Comparison: Deep Learning vs. Random Forest"
     )
     polish(fig_cmp, 380)
 
     dl_card = pn.Column(
-        pn.pane.HTML(f"<div class='sec-head sec-navy'>🧠 PyTorch Deep Learning Results · Target: "
+        pn.pane.HTML(f"<div class='sec-head sec-blue'>🧠 PyTorch Deep Learning Results · Target: "
                      f"<b>{target_col}</b></div>"),
         pn.Row(
             pn.indicators.Number(name='Deep Learning R² Score', value=r2, format='{value:.3f}',
-                                 colors=[(0.5, WB_NAVY), (1, WB_BLUE)],
-                                 css_classes=['wb-card', 'c3']),
+                                 colors=[(0.5, CAR_RED), (1, CAR_GREEN)],
+                                 css_classes=['car-card', 'c1']),
             pn.indicators.Number(name='Deep Learning RMSE', value=rmse, format='{value:.3f}',
-                                 colors=[(1, WB_NAVY)], css_classes=['wb-card', 'c2']),
+                                 colors=[(1, CAR_BLUE)], css_classes=['car-card', 'c2']),
             pn.indicators.Number(name='Random Forest R²', value=rf_r2, format='{value:.3f}',
-                                 colors=[(1, WB_BLUE)], css_classes=['wb-card', 'c1']),
+                                 colors=[(1, CAR_GREEN)], css_classes=['car-card', 'c3']),
             pn.indicators.Number(name='Random Forest RMSE', value=rf_rmse, format='{value:.3f}',
-                                 colors=[(1, WB_NAVY)], css_classes=['wb-card', 'c3']),
+                                 colors=[(1, CAR_BLUE)], css_classes=['car-card', 'c4']),
         ),
         pn.Row(
-            pn.Column(pn.pane.Plotly(fig_loss), css_classes=['wb-card', 'c4']),
-            pn.Column(pn.pane.Plotly(fig_cmp), css_classes=['wb-card', 'c3']),
+            pn.Column(pn.pane.Plotly(fig_loss), css_classes=['car-card', 'c4']),
+            pn.Column(pn.pane.Plotly(fig_cmp), css_classes=['car-card', 'c2']),
         ),
     )
     return dl_card
@@ -678,10 +702,10 @@ def run_nlp_llm_workflow(country_name, clicks):
     )
 
     return pn.Column(
-        pn.pane.HTML("<div class='sec-head sec-blue'>🔍 1. Retrieved Document Context (Vector DB / RAG)</div>"),
-        pn.pane.Markdown(retrieved_context, styles={'background': WHITE, 'border-left': f'6px solid {WB_BLUE}', 'padding': '10px 14px', 'color': WB_NAVY}),
-        pn.pane.HTML("<div class='sec-head sec-navy'>🤖 2. Generated Response (LLM Engine)</div>"),
-        pn.pane.Markdown(simulated_llm_response, styles={'background': WHITE, 'border-left': f'6px solid {WB_NAVY}', 'padding': '10px 14px', 'color': WB_NAVY}),
+        pn.pane.HTML("<div class='sec-head sec-green'>🔍 1. Retrieved Document Context (Vector DB / RAG)</div>"),
+        pn.pane.Markdown(retrieved_context, styles={'background': WHITE, 'border-left': f'6px solid {CAR_GREEN}', 'padding': '10px 14px', 'color': TEXT}),
+        pn.pane.HTML("<div class='sec-head sec-red'>🤖 2. Generated Response (LLM Engine)</div>"),
+        pn.pane.Markdown(simulated_llm_response, styles={'background': WHITE, 'border-left': f'6px solid {CAR_RED}', 'padding': '10px 14px', 'color': TEXT}),
     )
 
 
@@ -698,11 +722,11 @@ def generate_pdf_report():
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         'DocTitle', parent=styles['Heading1'], fontSize=18, leading=22,
-        textColor=colors.HexColor(WB_NAVY), spaceAfter=15
+        textColor=colors.HexColor(TEXT), spaceAfter=15
     )
     body_style = ParagraphStyle(
         'BodyText', parent=styles['Normal'], fontSize=9, leading=13,
-        textColor=colors.HexColor(WB_NAVY)
+        textColor=colors.HexColor(TEXT)
     )
 
     regions, economy, date_range = region_select.value, economy_select.value, date_range_slider.value
@@ -778,7 +802,7 @@ pdf_download_button = pn.widgets.FileDownload(
 # ---------------------------------------------------------
 def card(obj, color_class='c1'):
     """Wrap a chart in a colored-top white card."""
-    return pn.Column(pn.pane.Plotly(obj, sizing_mode="stretch_width"), css_classes=['wb-card', color_class])
+    return pn.Column(pn.pane.Plotly(obj, sizing_mode="stretch_width"), css_classes=['car-card', color_class])
 
 
 sidebar = pn.Column(
@@ -788,21 +812,22 @@ sidebar = pn.Column(
     metric_select,
     date_range_slider,
     top_n_slider,
-    pn.pane.HTML("<div class='sidebar-title' style='background:#009FDA'>📈 Polynomial Regression (Plot 5b)</div>"),
+    pn.pane.HTML("<div class='sidebar-title yellow'>📈 Polynomial Regression (Plot 5b)</div>"),
     poly_degree_slider,
-    pn.pane.HTML("<div class='sidebar-title' style='background:#002244'>🧠 Deep Learning Parameters</div>"),
+    pn.pane.HTML("<div class='sidebar-title red'>🧠 Deep Learning Parameters</div>"),
     target_var_select,
     epochs_slider,
     lr_select,
-    pn.pane.HTML("<div class='sidebar-title' style='background:#009FDA'>📄 Export Options</div>"),
+    pn.pane.HTML("<div class='sidebar-title green'>📄 Export Options</div>"),
     pdf_download_button,
     width=300
 )
 
 banner = pn.pane.HTML(
-    "<div class='wb-banner'><h2>Global Post-COVID Inflation Monitor</h2>"
+    "<div class='car-banner'><h2>Global Post-COVID Inflation Monitor</h2>"
     "<p>Interactive macroeconomic analytics across 20 economies · use the filters on the left to explore "
-    "regions, economy type and time period.</p></div>"
+    "regions, economy type and time period.</p>"
+    "<div class='flag-strip'><div class='red'></div></div></div>"
 )
 
 tabs = pn.Tabs(
@@ -811,21 +836,21 @@ tabs = pn.Tabs(
         get_kpi_cards,
         pn.pane.HTML("<div class='sec-head sec-blue'>Composition & Distribution</div>"),
         pn.Row(card(get_pie_chart, 'c1'), card(get_hist_chart, 'c2')),
-        pn.pane.HTML("<div class='sec-head sec-navy'>Regional & Country Comparison</div>"),
+        pn.pane.HTML("<div class='sec-head sec-green'>Regional & Country Comparison</div>"),
         pn.Row(card(get_bar_chart, 'c3'), card(get_barh_chart, 'c4')),
-        pn.pane.HTML("<div class='sec-head sec-navy'>Relationships & Correlations</div>"),
+        pn.pane.HTML("<div class='sec-head sec-yellow'>Relationships & Correlations</div>"),
         pn.Row(card(get_scatter_plot, 'c5'), card(get_poly_regression_plot, 'c6')),
         pn.Row(card(get_heatmap, 'c1'), card(get_geo_map, 'c2')),
-        pn.pane.HTML("<div class='sec-head sec-navy'>Trends & Dispersion</div>"),
+        pn.pane.HTML("<div class='sec-head sec-red'>Trends & Dispersion</div>"),
         pn.Row(card(get_line_chart, 'c3'), card(get_boxplot, 'c4')),
         pn.pane.HTML("<div class='sec-head sec-blue'>📋 Descriptive Statistics</div>"),
-        pn.Column(get_table, css_classes=['wb-card', 'c1']),
+        pn.Column(get_table, css_classes=['car-card', 'c1']),
     )),
     ("🧠 PyTorch Deep Learning Model", pn.Column(banner, run_dl_pipeline)),
     ("💬 NLP & Modern LLM RAG Workflow", pn.Column(
         banner,
-        pn.pane.HTML("<div class='sec-head sec-navy'>Modern RAG & Text Analytics Pipeline</div>"),
-        pn.Column(nlp_country_select, prompt_input, nlp_run_btn, css_classes=['wb-card', 'c4']),
+        pn.pane.HTML("<div class='sec-head sec-green'>Modern RAG & Text Analytics Pipeline</div>"),
+        pn.Column(nlp_country_select, prompt_input, nlp_run_btn, css_classes=['car-card', 'c4']),
         run_nlp_llm_workflow
     ))
 )
@@ -834,8 +859,8 @@ template = pn.template.FastListTemplate(
     title="Global Post-COVID Inflation · Data Science, Deep Learning & LLM Portal",
     sidebar=[sidebar],
     main=[tabs],
-    accent_base_color=WB_BLUE,
-    header_background=WB_NAVY,
+    accent_base_color=CAR_BLUE,
+    header_background=CAR_BLUE,
     header_color=WHITE,
     sidebar_width=320,
     main_layout=None,
